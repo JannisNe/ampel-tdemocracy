@@ -45,7 +45,7 @@ def calculate_mean_position(
 
     # Tangent-plane offsets from the unweighted mean reference,
     # in degrees (arc-length east, north).
-    offsets = coords.spherical_offsets_to(unweighted_mean_pos)
+    offsets = unweighted_mean_pos.spherical_offsets_to(coords)
     offsets = np.array([o.to_value("deg") for o in offsets]).T * u.deg
 
     ave_coord = unweighted_mean_pos

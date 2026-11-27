@@ -22,7 +22,16 @@ def calculate_mean_position(
     )
 
     n_src = len(ra)
-    unweighted_mean_pos = SkyCoord(coords.represent_as("cartesian")).sum() / n_src
+
+    s = np.zeros(3)
+    c = np.zeros(3)
+    for p in coords.represent_as("cartesian"):
+        a = np.array(p.get_xyz().value) - c
+        t = s + a
+        c = (t - s) - a
+        s = t
+    s /= len(coords)
+    unweighted_mean_pos = SkyCoord(*s, representation_type="cartesian")
     unweighted_mean_pos.representation_type = "spherical"
 
     ra_err = np.array(ra_err)

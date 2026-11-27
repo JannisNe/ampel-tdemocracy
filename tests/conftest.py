@@ -18,6 +18,11 @@ from tests.data.make_test_data import (
 )
 
 
+@pytest.fixture
+def data_dir() -> Path:
+    return DATA_DIR
+
+
 def get_collection_filename(collection_name: str) -> Path:
     return DATA_DIR / MONGO_PREFIX / f"{collection_name}.bson.gz"
 

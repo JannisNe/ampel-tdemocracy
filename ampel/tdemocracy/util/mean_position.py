@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 
 import numpy as np
+from astropy import units as u
 from astropy.coordinates import SkyCoord
 
 
@@ -45,6 +46,7 @@ def calculate_mean_position(
     # Tangent-plane offsets from the unweighted mean reference,
     # in degrees (arc-length east, north).
     offsets = coords.spherical_offsets_to(unweighted_mean_pos)
+    offsets = np.array([o.to_value("deg") for o in offsets]).T * u.deg
 
     ave_coord = unweighted_mean_pos
     var_ra = np.nan
@@ -84,11 +86,11 @@ def calculate_mean_position(
         # Weighted-mean tangent-plane offset from the unweighted
         # reference: mu_offset = (sum W_i)^-1 (sum W_i r_i).  Then
         # apply that offset to the unweighted mean to get the
-        # weighted spherical mean.  SpherePoint.offset takes a
-        # bearing measured counter-clockwise from east (bearing 0
-        # is due east, bearing pi/2 is due north).
-        mu_offset = C_formal @ np.einsum("nij,nj->i", W, offsets[idx])
-        ave_coord = unweighted_mean_pos.spherical_offsets_by(mu_offset)
+        # weighted spherical mean.
+        mu_offset = (
+            C_formal @ np.einsum("nij,nj->i", W, offsets.to_value("deg")[idx]) * u.deg
+        )
+        ave_coord = unweighted_mean_pos.spherical_offsets_by(*mu_offset)
 
         var_ra_formal = float(C_formal[0, 0])
         var_dec_formal = float(C_formal[1, 1])
@@ -103,7 +105,7 @@ def calculate_mean_position(
             # Inflate the variance if the reduced chi**2 fit of the
             # diaSource coordinates is greater than 1, to account for
             # scatter.
-            residuals = offsets[idx] - mu_offset
+            residuals = (offsets[idx] - mu_offset).to_value("deg")
             if have_full_cov:
                 # Vectorized Σₙ rₙᵀ Wₙ rₙ (r = residuals).
                 chi2_val = float(np.einsum("ni,nij,nj->", residuals, W, residuals))

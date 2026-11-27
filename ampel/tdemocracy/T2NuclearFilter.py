@@ -39,6 +39,7 @@ from ampel.tdemocracy.util.catalog_column_info import (
     get_catalog_position_unit_map,
     get_type_and_redshift_columns,
 )
+from ampel.tdemocracy.util.mean_position import calculate_mean_position
 from ampel.types import StockId, UBson
 from ampel.view.T2DocView import T2DocView
 
@@ -216,38 +217,22 @@ class T2NuclearFilter(AbsTiedStateT2Unit, AbsTabulatedT2Unit, LasairAnnotator):
 
         # --- calculate mean position and variance --- #
 
-        # TODO:
-        #   mirror what the Rubin pipeline does here:
-        #   https://github.com/lsst/meas_base/blob/a44f29b7aada396c2c0e610bc5c534893687968c/python/lsst/meas/base/diaCalculationPlugins.py#L578-L702
-        #   i.e. take the errors and covariances into account when weighting positions,
-        #   and inflate errors such that chi2/DoF = 1.
-
-        coords = SkyCoord(
-            *np.array(
-                [[dp["body"][k] for k in ["ra", "dec"]] for dp in good_sources]
-            ).T,
-            unit="deg",
+        mean_pos = calculate_mean_position(
+            [dp["body"]["ra"] for dp in good_sources],
+            [dp["body"]["dec"] for dp in good_sources],
+            [dp["body"]["raErr"] for dp in good_sources],
+            [dp["body"]["decErr"] for dp in good_sources],
+            [dp["body"]["ra_dec_Cov"] for dp in good_sources],
         )
 
-        circularized_errors = np.array(
-            [
-                np.sqrt(dp["body"]["raErr"] ** 2 + dp["body"]["decErr"] ** 2)
-                for dp in good_sources
-            ]
+        mean_position = MeanPosition(
+            ra=mean_pos[0],
+            dec=mean_pos[1],
+            ra_err=mean_pos[2],
+            dec_err=mean_pos[3],
+            ra_dec_cov=mean_pos[4],
+            n_sources=len(good_sources),
         )
-        weights = 1 / circularized_errors
-        normed_weights = weights / np.sum(weights)
-        mean_pos = SkyCoord((coords.represent_as("cartesian") * normed_weights).sum())
-        mean_pos.representation_type = "spherical"
-
-        circularized_mean_error = (
-            np.sqrt(sum((normed_weights * circularized_errors) ** 2)) * 3600
-        )
-        separations_to_mean = coords.separation(mean_pos).to_value("arcsec")
-        std = np.std(separations_to_mean, ddof=1)
-
-        mean_ra = mean_pos.ra.to_value("deg")
-        mean_dec = mean_pos.dec.to_value("deg")
 
         report = NuclearTransientReport(
             photometry=self._get_photometric_points(good_datapoints),
@@ -256,13 +241,7 @@ class T2NuclearFilter(AbsTiedStateT2Unit, AbsTabulatedT2Unit, LasairAnnotator):
             version=self.version,
             model_version=model_version,
             state=compound["link"],
-            mean_position=MeanPosition(
-                mean_ra=mean_ra,
-                mean_dec=mean_dec,
-                std=float(std),
-                circularized_error=float(circularized_mean_error),
-                n_sources=len(good_sources),
-            ),
+            mean_position=mean_position,
             host=None,
         )
 
@@ -314,7 +293,8 @@ class T2NuclearFilter(AbsTiedStateT2Unit, AbsTabulatedT2Unit, LasairAnnotator):
         except KeyError as e:
             raise e
 
-        distance_to_mean_pos = mean_pos.separation(
+        ave_coord = SkyCoord(mean_pos[0], mean_pos[1], unit="deg", frame="icrs")
+        distance_to_mean_pos = ave_coord.separation(
             SkyCoord(match_map["ra_rad"], match_map["dec_rad"], unit="rad")
         ).to_value("arcsec")
         match_map_with_dist = append_fields(
@@ -374,9 +354,8 @@ class T2NuclearFilter(AbsTiedStateT2Unit, AbsTabulatedT2Unit, LasairAnnotator):
                     explanation=f"Extended host in LS DR10 within {self.match_dist_arcsec} arcsec",
                     classdict={
                         "host_distance": report.host.distance,
-                        "mean_position_ra": report.mean_position.mean_ra,
-                        "mean_position_dec": report.mean_position.mean_dec,
-                        "mean_position_std": report.mean_position.std,
+                        "mean_position_ra": report.mean_position.ra,
+                        "mean_position_dec": report.mean_position.dec,
                     },
                 )
                 if not annotation_succeeded:

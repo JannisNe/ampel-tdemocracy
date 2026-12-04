@@ -187,7 +187,10 @@ class T2NuclearFilter(AbsTiedStateT2Unit, AbsTabulatedT2Unit, LasairAnnotator):
             ]
             weights = np.array(selected_fluxe_errs) ** -2
             median, perc5, perc95 = np.quantile(
-                selected_fluxes, [0.5, 0.05, 0.95], weights=weights
+                selected_fluxes,
+                [0.5, 0.05, 0.95],
+                weights=weights,
+                method="inverted_cdf",
             ).tolist()
             template_fluxes[btid[0]].append(
                 {

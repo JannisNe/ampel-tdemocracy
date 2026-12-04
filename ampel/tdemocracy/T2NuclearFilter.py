@@ -5,7 +5,7 @@
 # Date:                29.04.2026
 # Last Modified Date:  06.07.2026
 # Last Modified By:    jannis.necker@gmail.com
-
+from collections import defaultdict
 from collections.abc import Sequence
 from importlib.metadata import version as pkgversion
 from typing import Literal
@@ -85,6 +85,11 @@ class T2NuclearFilter(AbsTiedStateT2Unit, AbsTabulatedT2Unit, LasairAnnotator):
     def _get_photometric_points(
         self, datapoints: Sequence[DataPoint]
     ) -> list[PhotometricPoint]:
+        flux_table = self.get_flux_table(datapoints)
+        for k in ["template_intrument", "template_version"]:
+            if k not in flux_table.colnames:
+                flux_table[k] = None
+
         return [
             PhotometricPoint(
                 id=int(id),
@@ -95,11 +100,22 @@ class T2NuclearFilter(AbsTiedStateT2Unit, AbsTabulatedT2Unit, LasairAnnotator):
                 band=band,
                 zp=zp,
                 zpsys=zpsys,
+                template_instrument=temp_inst,
+                template_version=temp_ver,
             )
             # NB: this assumes that the flux table includes id and source columns, which only LSSTT2Tabulator does. If other tabulators are used, this may need to be adjusted.
-            for id, source, time, flux, fluxerr, band, zp, zpsys in self.get_flux_table(
-                datapoints
-            ).iterrows("id", "source", "time", "flux", "fluxerr", "band", "zp", "zpsys")
+            for id, source, time, flux, fluxerr, band, zp, zpsys, temp_inst, temp_ver in flux_table.iterrows(
+                "id",
+                "source",
+                "time",
+                "flux",
+                "fluxerr",
+                "band",
+                "zp",
+                "zpsys",
+                "template_instrument",
+                "template_version",
+            )
         ]
 
     def _get_object(
@@ -141,21 +157,43 @@ class T2NuclearFilter(AbsTiedStateT2Unit, AbsTabulatedT2Unit, LasairAnnotator):
     @staticmethod
     def _get_template_fluxes(datapoints: Sequence[DataPoint]) -> TemplateFluxes:
         # calculate template fluxes
-        _t = {}
-        for b in "ugrizy":
-            band_dps = [
+        template_fluxes = defaultdict(list)
+        band_template_id = [
+            (
+                dp["body"]["band"],
+                dp["body"].get("template_instrument"),
+                dp["body"].get("template_version"),
+            )
+            for dp in datapoints
+        ]
+
+        for btid in band_template_id:
+            selected_fluxes = [
                 dp["body"]["templateFlux"]
-                for dp in datapoints
-                if ("templateFlux" in dp) and (dp["body"]["band"] == b)
+                for dp, ibtid in zip(datapoints, band_template_id, strict=True)
+                if ibtid == btid
             ]
-            if any(band_dps):
-                median, perc5, perc95 = np.quantile(
-                    band_dps, [0.5, 0.05, 0.95]
-                ).tolist()
-                _t[b] = {"band": b, "median": median, "perc5": perc5, "perc95": perc95}
-            else:
-                _t[b] = None  # type: ignore
-        return TemplateFluxes(**_t)
+            selected_fluxe_errs = [
+                dp["body"]["templateFluxErr"]
+                for dp, ibtid in zip(datapoints, band_template_id, strict=True)
+                if ibtid == btid
+            ]
+            weights = np.array(selected_fluxe_errs) ** -2
+            median, perc5, perc95 = np.quantile(
+                selected_fluxes, [0.5, 0.05, 0.95], weights=weights
+            ).tolist()
+            template_fluxes[btid[0]].append(
+                {
+                    "band": btid[0],
+                    "median": median,
+                    "perc5": perc5,
+                    "perc95": perc95,
+                    "template_instrument": btid[1],
+                    "template_version": btid[2],
+                }
+            )
+
+        return TemplateFluxes(**template_fluxes)
 
     def process(
         self,

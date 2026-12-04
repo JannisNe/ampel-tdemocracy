@@ -294,16 +294,32 @@ class T2NuclearFilter(AbsTiedStateT2Unit, AbsTabulatedT2Unit, LasairAnnotator):
             raise e
 
         ave_coord = SkyCoord(mean_pos[0], mean_pos[1], unit="deg", frame="icrs")
+        dra, ddec = ave_coord.spherical_offsets_to(
+            SkyCoord(match_map["ra_rad"], match_map["dec_rad"], unit="rad")
+        )
+        residuals = np.array([dra.to_value("deg"), ddec.to_value("deg")]).T
+        cov_matrix = np.array(
+            [(1 / mean_pos[2] ** 2, mean_pos[4]), (1 / mean_pos[3] ** 2, mean_pos[4])]
+        )
+        inv_cov_matrix = np.linalg.inv(cov_matrix)
+        chi2_vals = np.einsum("ni,ij,nj->n", residuals, inv_cov_matrix, residuals)
+        p_values = chi2.sf(chi2_vals, 2)
+        match_map_with_pval = append_fields(
+            match_map,
+            "p",
+            p_values,
+        )
+
         distance_to_mean_pos = ave_coord.separation(
             SkyCoord(match_map["ra_rad"], match_map["dec_rad"], unit="rad")
         ).to_value("arcsec")
         match_map_with_dist = append_fields(
-            match_map,  # Original structured array
-            "distance",  # Name(s) of new field(s) (string or list of strings)
-            distance_to_mean_pos,  # Data for new field(s) (array-like or list of array-likes)
+            match_map_with_pval,
+            "distance",
+            distance_to_mean_pos,
         )
 
-        best_match_id = np.argmin(match_map_with_dist["distance"])
+        best_match_id = np.argmax(match_map_with_dist["p"])
         dist = match_map_with_dist["distance"][best_match_id]
 
         # find matches that are probably the same object
@@ -351,7 +367,7 @@ class T2NuclearFilter(AbsTiedStateT2Unit, AbsTabulatedT2Unit, LasairAnnotator):
                     str(report.object.id),
                     classification="nuclear",
                     version=self.version,
-                    explanation=f"Extended host in LS DR10 within {self.match_dist_arcsec} arcsec",
+                    explanation=f"Extragalactic catalog match within {self.match_dist_arcsec} arcsec",
                     classdict={
                         "host_distance": report.host.distance,
                         "mean_position_ra": report.mean_position.ra,

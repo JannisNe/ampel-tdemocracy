@@ -86,7 +86,7 @@ class T2NuclearFilter(AbsTiedStateT2Unit, AbsTabulatedT2Unit, LasairAnnotator):
         self, datapoints: Sequence[DataPoint]
     ) -> list[PhotometricPoint]:
         flux_table = self.get_flux_table(datapoints)
-        for k in ["template_intrument", "template_version"]:
+        for k in ["template_instrument", "template_version"]:
             if k not in flux_table.colnames:
                 flux_table[k] = None
 
@@ -158,24 +158,31 @@ class T2NuclearFilter(AbsTiedStateT2Unit, AbsTabulatedT2Unit, LasairAnnotator):
     def _get_template_fluxes(datapoints: Sequence[DataPoint]) -> TemplateFluxes:
         # calculate template fluxes
         template_fluxes = defaultdict(list)
+        datapoints_with_template_fluxes = [
+            dp for dp in datapoints if "templateFlux" in dp["body"]
+        ]
         band_template_id = [
             (
                 dp["body"]["band"],
                 dp["body"].get("template_instrument"),
                 dp["body"].get("template_version"),
             )
-            for dp in datapoints
+            for dp in datapoints_with_template_fluxes
         ]
 
-        for btid in band_template_id:
+        for btid in set(band_template_id):
             selected_fluxes = [
                 dp["body"]["templateFlux"]
-                for dp, ibtid in zip(datapoints, band_template_id, strict=True)
+                for dp, ibtid in zip(
+                    datapoints_with_template_fluxes, band_template_id, strict=True
+                )
                 if ibtid == btid
             ]
             selected_fluxe_errs = [
                 dp["body"]["templateFluxErr"]
-                for dp, ibtid in zip(datapoints, band_template_id, strict=True)
+                for dp, ibtid in zip(
+                    datapoints_with_template_fluxes, band_template_id, strict=True
+                )
                 if ibtid == btid
             ]
             weights = np.array(selected_fluxe_errs) ** -2

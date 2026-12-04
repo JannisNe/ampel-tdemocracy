@@ -26,7 +26,14 @@ def load_collection(collection_name: str) -> list[dict[str, Any]]:
     fn = get_collection_filename(collection_name)
     with gzip.open(fn, "rb") as f:
         f = cast(BinaryIO, f)
-        return list(decode_file_iter(f))
+        col = list(decode_file_iter(f))
+        if collection_name == "t0":
+            # pretend like there are template infos in the t0 collection
+            for dp in col:
+                if "diaSourceId" in dp["body"]:
+                    for k in ["templateInstrument", "templateVersion"]:
+                        dp["body"][k] = dp.get(k)
+        return col
 
 
 @pytest.fixture

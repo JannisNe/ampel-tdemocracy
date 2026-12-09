@@ -29,7 +29,7 @@ RESULT_ADAPTER_CONFIG = (
     "                          label: scimma/neckerja/user\n"
     "                        password:\n"
     "                          label: scimma/neckerja/password\n"
-    "                      topic: Ampel-TDEmocracy.nucelar-stream-dev\n"
+    "                      topic: Ampel-TDEmocracy.nuclear-stream\n"
     "                      model: tdemocracy.model.NuclearTransientReport\n"
     "                      message_path: report\n"
     "                      condition_path: passed\n"

@@ -17,7 +17,7 @@ from ampel.cli.JobCommand import JobCommand
 LOGGER = logging.getLogger()
 JOB_FILE_PATH = Path(__file__).parent.parent.parent / "job_files" / "nuclear_stream.yml"
 DATA_DIR = Path(__file__).parent
-INPUT_DATA = DATA_DIR / "lsst-alerts-2026-07-05--2026-07-06-r0.8.parquet"
+INPUT_DATA = DATA_DIR / "lsst-alerts-2026-11-08--2026-11-09-r0.8.parquet"
 MONGO_PREFIX = "nuclear_stream_test_data"
 RESULT_ADAPTER_CONFIG = (
     "                  result_adapter:\n"

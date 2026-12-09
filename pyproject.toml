@@ -26,9 +26,11 @@ dependencies = [
 
     "tdemocracy (>=0.0.8,<0.1)",
     "ampel-lsst (>=0.10.1a25,<0.11)",
+    "ampel-interface (>=v0.10.5a11,<0.11)",
     "ampel-core (>=0.10.6a24,<0.11)",
     "ampel-catalogmatch (>=0.10.0a5,<0.11)",
     "ampel-hu-astro[ztf] (>=0.10.0a28)",
+    "ampel-alerts (>=0.10.4a2,<0.11.0)",
     "lasair (>=0.1.4,<0.2.0)",
     "py-avro-schema (>=3.8.2,<4.0.0)",
     "pre-commit (>=4.6.0,<5.0.0)",

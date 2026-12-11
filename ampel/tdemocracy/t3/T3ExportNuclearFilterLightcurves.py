@@ -22,7 +22,7 @@ class T3ExportNuclearFilterLightcurves(AbsPhotoT3Unit, AbsTabulatedT2Unit):
 
     def process(
         self,
-        gen: Generator[T, T3Send, None],  # noqa: ARG002
+        gen: Generator[T, T3Send, None],
         t3s: T3Store,
     ) -> UBson | UnitResult:
         t3tables = t3s.get_mandatory_view("T3CollectTables")
@@ -31,8 +31,12 @@ class T3ExportNuclearFilterLightcurves(AbsPhotoT3Unit, AbsTabulatedT2Unit):
         except TypeError as e:
             raise RuntimeError("No suitable T3CollectTables data found") from e
 
-        for stock_id, table_dict in tables.items():
+        for view in gen:
             # saving to file
+            stock_id = view.stock["stock"]
+            table_dict = tables[str(stock_id)]
             fn = self._save_dir / f"{stock_id}_nuclear_filter.fits"
             Table(table_dict).write(fn, overwrite=True, format="fits")
             self.logger.debug(f"Wrote {fn}")
+
+        return

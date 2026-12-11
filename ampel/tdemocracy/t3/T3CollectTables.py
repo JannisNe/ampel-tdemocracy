@@ -55,7 +55,7 @@ class T3CollectTables(AbsPhotoT3Unit, AbsTabulatedT2Unit):
             flux_table = self.get_flux_table(datapoints.values())
             for k in ["ra", "dec", "raErr", "decErr"]:
                 flux_table[k] = [
-                    datapoints[dpid].get(k, np.nan)
+                    datapoints[dpid]["body"].get(k, np.nan)
                     for (dpid,) in flux_table.iterrows("id")
                 ]
             tables[str(stock_id)] = {

@@ -1,0 +1,42 @@
+name: earlyreleasetest
+
+mongo:
+  prefix: nucelar_stream_test_july
+  reset: false
+
+channel:
+- name: earlyrelease_ext
+  access: []
+  policy: []
+
+
+task:
+- title: Export Lightcurves
+  unit: T3Processor
+  config:
+    raise_exc: true
+    supply:
+      unit: T3DefaultBufferSupplier
+      config:
+        select:
+          unit: T3StockSelector
+          config:
+            channel: earlyrelease_ext
+            custom: {'stock': {'$in': []}}
+        load:
+          unit: T3SimpleDataLoader
+          config:
+            directives:
+              - STOCK
+              - T1
+              - T2DOC
+              - DATAPOINT
+            channel: earlyrelease_ext
+    stage:
+      unit: T3SequentialStager
+      config:
+        execute:
+          - unit: T3CollectTables
+          - unit: T3ExportNuclearFilterLightcurves
+            config:
+              save_dir: /Users/jannisnecker/Desktop/sjoerts_data

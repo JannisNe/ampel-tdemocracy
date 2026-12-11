@@ -1,7 +1,7 @@
 name: earlyreleasetest
 
 mongo:
-  prefix: nucelar_stream_test_july
+  prefix: nucelar_stream_test_nov24
   reset: false
 
 channel:
@@ -22,7 +22,7 @@ task:
           unit: T3StockSelector
           config:
             channel: earlyrelease_ext
-            custom: {'stock': {'$in': []}}
+            custom: {'stock': {'$in': [313761043604045880, 171141216043270206, 171141218475442284]}}
         load:
           unit: T3SimpleDataLoader
           config:
@@ -37,6 +37,13 @@ task:
       config:
         execute:
           - unit: T3CollectTables
+            config:
+              tabulator:
+                - unit: LSSTT2Tabulator
+                  config:
+                    zp: 31.4
+                    tags: [ "LSST_DP", "LSST_FP" ]
+                    convert2jd: false
           - unit: T3ExportNuclearFilterLightcurves
             config:
               save_dir: /Users/jannisnecker/Desktop/sjoerts_data

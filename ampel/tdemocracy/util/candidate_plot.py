@@ -239,7 +239,7 @@ def fig_from_fluxtable(
             info.append(f"{band}  {fq[0]:14.2f}    {rq[0]:5.2f}")
 
     # --------------------------------------------
-    # General info box
+    # Unpack T2 res
     # --------------------------------------------
 
     # merge nuclear filter res into finder mathes
@@ -252,6 +252,10 @@ def fig_from_fluxtable(
                 "dec": host.dec,
             }
         )
+
+    # --------------------------------------------
+    # Assemble figure
+    # --------------------------------------------
 
     fig = plt.figure(figsize=(10, 7.9))
     lc_ax3 = None

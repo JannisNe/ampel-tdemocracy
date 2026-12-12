@@ -32,21 +32,22 @@ task:
               - T2DOC
               - DATAPOINT
             channel: earlyrelease_ext
-    stage:
-      unit: T3SequentialStager
-      config:
-        execute:
-          - unit: T3CollectTables
-            config:  &dp_table
+        complement:
+          - unit: T3NuclearFilterIndividualTables
+            config: &dp_table
               tabulator:
                 - unit: LSSTT2Tabulator
                   config:
                     zp: 31.4
-                    tags: [ "LSST_DP"]
+                    tags: [ "LSST_DP" ]
                     convert2jd: false
                   secrets:
                   override:
-          - unit: T3ExportNuclearFilterLightcurves
+    stage:
+      unit: T3SequentialStager
+      config:
+        execute:
+          - unit: T3NuclearFilterExportLightcurves
             config:
               save_dir: /Users/jannisnecker/Desktop/sjoerts_data
               t3table_config: *dp_table

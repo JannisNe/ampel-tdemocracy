@@ -4,10 +4,10 @@ from pathlib import Path
 from astropy.table import Table
 
 from ampel.abstract.AbsPhotoT3Unit import AbsPhotoT3Unit
-from ampel.abstract.AbsT3Unit import T
 from ampel.struct.T3Store import T3Store
 from ampel.struct.UnitResult import UnitResult
 from ampel.types import JDict, T3Send, UBson
+from ampel.view.TransientView import TransientView
 
 
 class T3NuclearFilterExportLightcurves(AbsPhotoT3Unit):
@@ -24,19 +24,17 @@ class T3NuclearFilterExportLightcurves(AbsPhotoT3Unit):
 
     def process(
         self,
-        gen: Generator[T, T3Send, None],
-        t3s: T3Store,
+        gen: Generator[TransientView, T3Send, None],
+        t3s: T3Store,  # noqa: ARG002
     ) -> UBson | UnitResult:
-        t3tables = t3s.get_mandatory_view("T3CollectTables", config=self.t3table_config)
-        try:
-            tables = dict(t3tables.body)
-        except TypeError as e:
-            raise RuntimeError("No suitable T3CollectTables data found") from e
-
         for view in gen:
+            # unpack table
+            if view.extra is None or not (
+                table_dict := view.extra.get("T3NuclearFilterIndividualTables")
+            ):
+                raise ValueError("No table found in extra")
             # saving to file
-            stock_id = view.stock["stock"]
-            table_dict = tables[str(stock_id)]
+            stock_id = view.id
             fn = self._save_dir / f"{stock_id}_nuclear_filter.fits"
             Table(table_dict).write(fn, overwrite=True, format="fits")
             self.logger.debug(f"Wrote {fn}")

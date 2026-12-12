@@ -11,7 +11,7 @@ from ampel.struct.UnitResult import UnitResult
 from ampel.types import JDict, T3Send, UBson
 
 
-class T3ExportNuclearFilterLightcurves(AbsPhotoT3Unit, AbsTabulatedT2Unit):
+class T3NuclearFilterExportLightcurves(AbsPhotoT3Unit, AbsTabulatedT2Unit):
     #: directory to save the data
     save_dir: str
     t3table_config: None | int | JDict = None

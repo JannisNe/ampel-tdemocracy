@@ -10,7 +10,7 @@ from ampel.abstract.AbsT3Unit import T
 from ampel.struct.T3Store import T3Store
 from ampel.struct.UnitResult import UnitResult
 from ampel.tdemocracy.T2NuclearFilter import NuclearFilterResult
-from ampel.types import JDict, T3Send, UBson
+from ampel.types import T3Send, UBson
 
 
 def mean_position(
@@ -33,24 +33,23 @@ def mean_position(
 
 
 class T3NuclearFilterSummaryTables(AbsPhotoT3Unit):
-    #: config of T3NuclearFilterIndividualTables to use
-    t3table_config: None | int | JDict = None
-
     #: bands to include in analysis
     bands = [f"lsst{b}" for b in "ugrizy"]
 
     def process(
         self,
         gen: Generator[T, T3Send, None],
-        t3s: T3Store,
+        t3s: T3Store,  # noqa: ARG002
     ) -> UBson | UnitResult:
-        t3tables = t3s.get_mandatory_view("T3CollectTables", config=self.t3table_config)
         rows = []
         for tran_view in gen:
-            # load stock id
-            if (stock := tran_view.stock) is None:
-                raise RuntimeError("No stock found")
-            stock_id = stock["stock"]
+            # unpack table
+            if tran_view.extra is None or not (
+                table_dict := tran_view.extra.get("T3NuclearFilterIndividualTables")
+            ):
+                raise ValueError("No table found in extra")
+            table = Table(table_dict)
+            stock_id = tran_view.id
 
             # collect T2NuclearFilter result
             t2_nuclear_filter_res = tran_view.get_latest_t2_body("T2NuclearFilter")
@@ -79,7 +78,6 @@ class T3NuclearFilterSummaryTables(AbsPhotoT3Unit):
             )
 
             # calculate separation between bands
-            table = t3tables[str(stock_id)]
             selm = table["selected"]
             band_separations = []
             for f in self.bands:

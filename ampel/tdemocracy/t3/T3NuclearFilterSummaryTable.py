@@ -109,7 +109,11 @@ class T3NuclearFilterSummaryTable(AbsPhotoT3Unit):
                         .separation(band_mean_pos)
                         .to_value("deg")
                     )
-                    band_scatter.append(np.std(separations))
+
+                    if len(separations) > 2:
+                        band_scatter.append(np.std(separations, ddof=1))
+                    else:
+                        band_scatter.append(np.nan)
 
                 else:
                     band_separations.append(np.nan)

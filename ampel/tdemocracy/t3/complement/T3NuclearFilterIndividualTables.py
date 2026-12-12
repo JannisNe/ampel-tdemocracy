@@ -41,7 +41,7 @@ class T3NuclearFilterIndividualTables(AbsBufferComplement, AbsTabulatedT2Unit):
             flux_table["selected"] = [
                 dp_id in dp_ids for (dp_id,) in flux_table.iterrows("id")
             ]
-            for k in ["ra", "dec", "raErr", "decErr", "templateFlux"]:
+            for k in ["ra", "dec", "raErr", "decErr", "templateFlux", "reliability"]:
                 flux_table[k] = [
                     datapoints[dp_id]["body"].get(k, np.nan)
                     for (dp_id,) in flux_table.iterrows("id")

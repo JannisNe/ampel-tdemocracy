@@ -187,12 +187,7 @@ def fig_from_fluxtable(
 
     cosmo = FlatLambdaCDM(H0=70, Om0=0.3)
 
-    # TODO: remove?
-    # Optional stacking (rolling binning per band)
-    raw_fluxtable = fluxtable  # keep for background plotting
-
     calc_mag(fluxtable, snr, zp)
-    calc_mag(raw_fluxtable, snr, zp)
 
     if z is not None and np.isnan(z):
         z = None
@@ -438,9 +433,6 @@ def fig_from_fluxtable(
     if mag_range is None:
         max_mag = np.nanmax(fluxtable["mag"]) + 0.3
         min_mag = np.nanmin(fluxtable["mag"]) - 0.3
-        if np.isnan(max_mag):
-            max_mag = np.nanmax(raw_fluxtable["mag"]) + 0.3
-            min_mag = np.nanmin(raw_fluxtable["mag"]) - 0.3
         lc_ax1.set_ylim((max_mag, min_mag))
     else:
         lc_ax1.set_ylim((np.max(mag_range), np.min(mag_range)))

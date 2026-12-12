@@ -256,7 +256,9 @@ class T3NuclearFilterCandidates(AbsPhotoT3Unit):
         # get info from collection T3s
         if t3s is None:
             raise ValueError(f"{type(self).__name__} requires T3Store")
-        summary_table = Table(t3s.get_mandatory_view("T3NucelarFilterSummaryTable"))
+        summary_table = Table(
+            t3s.get_mandatory_view("T3NuclearFilterSummaryTable").body
+        )
         summary_table.add_index("stock_id")
         with (
             PdfPages(self._out_dir / "nuclear_filter_passed.pdf") as passed_pdf,

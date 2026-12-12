@@ -44,6 +44,8 @@ class T3NuclearFilterCalibration(AbsPhotoT3Unit):
 
                 calibration_sources[tran_view.id] = Table(table_dict)
 
+        self.logger.info(f"Found {len(calibration_sources)} calibration sources")
+
         stacked_table = vstack(list(calibration_sources.values()))
         lsst_mask = stacked_table["time"] > Time("2026-07-01").mjd
         chi2_2d_cdf = chi2(2).cdf
@@ -94,3 +96,5 @@ class T3NuclearFilterCalibration(AbsPhotoT3Unit):
         fig.supylabel("density")
         fig.savefig(self._filename)
         plt.close()
+
+        return

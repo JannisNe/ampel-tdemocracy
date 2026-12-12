@@ -41,8 +41,6 @@ task:
                     zp: 31.4
                     tags: [ "LSST_DP" ]
                     convert2jd: false
-                  secrets:
-                  override:
     stage:
       unit: T3SequentialStager
       config:
@@ -50,4 +48,3 @@ task:
           - unit: T3NuclearFilterExportLightcurves
             config:
               save_dir: /Users/jannisnecker/Desktop/sjoerts_data
-              t3table_config: *dp_table

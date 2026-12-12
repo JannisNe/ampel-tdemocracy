@@ -32,7 +32,7 @@ def mean_position(
     return mean_pos
 
 
-class T3NuclearFilterSummaryTables(AbsPhotoT3Unit):
+class T3NuclearFilterSummaryTable(AbsPhotoT3Unit):
     #: bands to include in analysis
     bands = [f"lsst{b}" for b in "ugrizy"]
 

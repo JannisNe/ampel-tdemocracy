@@ -559,7 +559,7 @@ def fig_from_fluxtable(
 
     lc_ax2 = lc_ax1.twiny()
     lc_ax2.scatter(
-        [Time(x, format="jd").datetime for x in [jd_min, jd_max]], [20, 20], alpha=0
+        [Time(x, format="mjd").datetime for x in [jd_min, jd_max]], [20, 20], alpha=0
     )
 
     lc_ax2.tick_params(axis="both", which="major", labelsize=8, rotation=30)

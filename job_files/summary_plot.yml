@@ -46,12 +46,19 @@ task:
       config:
         execute:
           - unit: T3NuclearFilterSummaryTable
-          - unit: T3NuclearFilterCandidates
+#          - unit: T3NuclearFilterCandidates
+#            config:
+#              out_dir: /Users/jannisnecker/Desktop/testcand
+#              save_png: false
+#              include_cutouts: true
+#              internal_cutout_fetch: true
+#              lsst_archive_insecure: true
+#              cutout_eligible: brightest
+#              max_per_category: 200
+          - unit: T3NuclearFilterScatterStats
             config:
-              out_dir: /Users/jannisnecker/Desktop/testcand
-              save_png: false
-              include_cutouts: true
-              internal_cutout_fetch: true
-              lsst_archive_insecure: true
-              cutout_eligible: brightest
-              max_per_category: 200
+                out_dir: /Users/jannisnecker/Desktop/testscatter
+          - unit: T3NuclearFilterCalibration
+            config:
+              filename: /Users/jannisnecker/Desktop/testcalib.pdf
+              calibration_indices: [170046091979391069, 170046091714625647, 170046091702566947, 170046091672682560, 170028526495334416, 313893023228362837, 313761042265538617, 313879818747773047, 313893022817845292]

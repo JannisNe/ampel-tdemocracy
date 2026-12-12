@@ -105,6 +105,9 @@ class T3NuclearFilterSummaryTable(AbsPhotoT3Unit):
 
             rows.append(
                 (
+                    stock_id,
+                    obj_pos.ra.to_value("deg"),
+                    obj_pos.dec.to_value("deg"),
                     obj_pos.separation(mean_pos_coord).to_value("deg"),
                     nf_res.passed,
                     mean_pos.std,
@@ -117,6 +120,9 @@ class T3NuclearFilterSummaryTable(AbsPhotoT3Unit):
         summary_table = Table(
             np.array(rows),
             names=[
+                "stock_id",
+                "lsst_obj_ra",
+                "lsst_obj_dec",
                 "lsst_obj_offset",
                 "passed",
                 "std",

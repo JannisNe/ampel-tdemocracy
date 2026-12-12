@@ -75,7 +75,7 @@ class T3NuclearFilterScatterStats(AbsPhotoT3Unit):
         m = dfc.notna().sum(axis=1) > 2  # at least three bands
         for c, b, ax in zip(cs, RUBIN_BANDS, axs, strict=True):
             data = dfc.loc[m, c] * 3600
-            if any(data):
+            if any(data.notna()):
                 ax.hist(
                     data,
                     color=BANDPASSES[b]["c"],
@@ -102,6 +102,8 @@ class T3NuclearFilterScatterStats(AbsPhotoT3Unit):
         fig, axs = plt.subplots(nrows=len(RUBIN_BANDS), figsize=(5, 7.5), sharex="all")
         for b, ax in zip(RUBIN_BANDS, axs, strict=True):
             rms = summary_table[f"{b}_std"] * 3600
+            if all(np.isnan(rms)):
+                continue
             qs = np.nanquantile(rms, q=[0.05, 0.5, 0.95])
             ax.hist(
                 rms,

@@ -231,7 +231,7 @@ def fig_from_fluxtable(
     for band in np.unique(position_table["band"]):
         pt = position_table[(position_table["band"] == band) & sel_pos]
         if len(pt) > 0:
-            fq = np.quantile(pt["template_flux"], [0.5, 0.05, 0.95])
+            fq = np.quantile(pt["templateFlux"], [0.5, 0.05, 0.95])
             rq = np.quantile(pt["reliability"], [0.5, 0.05, 0.95])
             info.append(f"{band}  {fq[0]:14.2f}    {rq[0]:5.2f}")
 

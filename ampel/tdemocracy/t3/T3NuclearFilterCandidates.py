@@ -8,12 +8,13 @@ from matplotlib.backends.backend_pdf import PdfPages
 
 from ampel.abstract.AbsPhotoT3Unit import AbsPhotoT3Unit
 from ampel.abstract.AbsTabulatedT2Unit import AbsTabulatedT2Unit
+from ampel.content.DataPoint import DataPoint
 from ampel.struct.T3Store import T3Store
 from ampel.struct.UnitResult import UnitResult
 from ampel.tdemocracy.T2NuclearFilter import NuclearFilterResult
 from ampel.tdemocracy.util.candidate_plot import fig_from_fluxtable
 from ampel.tdemocracy.util.cutout import build_cutouts_from_photopoints
-from ampel.types import StockId, T3Send, UBson
+from ampel.types import T3Send, UBson
 from ampel.view.TransientView import TransientView
 
 
@@ -39,7 +40,9 @@ def attributes_from_t2(
     return attributes, z
 
 
-def photz_from_t2s(self, tview: TransientView) -> list:
+def photz_from_t2s(
+    tview: TransientView, local_catalogs: list[str] | None = None
+) -> list:
     """
     Collect information from T2CatalogMatch, T2LSPhotoZ and T2CatalogMatchLocal documents, return as list of str.
     """
@@ -152,8 +155,8 @@ def photz_from_t2s(self, tview: TransientView) -> list:
                     photz_list.append(f"LS DR10: {z:.2f}")
 
         t2cat_local = tview.get_t2_body(unit="T2CatalogMatchLocal")
-        if isinstance(t2cat_local, dict):
-            for catalog_name in self.local_catalogs:
+        if isinstance(t2cat_local, dict) and local_catalogs:
+            for catalog_name in local_catalogs:
                 entry = t2cat_local.get(catalog_name)
                 if not isinstance(entry, Mapping):
                     continue
@@ -179,17 +182,33 @@ def photz_from_t2s(self, tview: TransientView) -> list:
     return photz_list
 
 
+def is_flux_dp(dp: DataPoint) -> bool:
+    """
+    Checks if a given datapoint can be considered a flux-like measurement.
+    """
+    body = dp.get("body") or {}
+    if not isinstance(body, dict):
+        return False
+
+    # Common flux-like measurement fields
+    for fmeas in ("flux", "fluxpsf", "psfFlux", "mag", "magpsf"):
+        if body.get(fmeas) is not None:
+            return True
+
+    return False
+
+
 class T3NuclearFilterCandidates(AbsPhotoT3Unit, AbsTabulatedT2Unit):
     """
     Create a (pdf) plot summarizing lightcurves of candidates provided to the unit.
     """
 
+    #: saving directories
     out_dir: str
     titleprefix: str = "AMPEL: "
     save_png: bool = False
-    finder_cache_dir: str | None = "./finder_cache"
-    cutout_cache_dir: str | None = "./cutout_cache"
 
+    #: cutouts fetch parameters
     include_cutouts: bool = False
     internal_cutout_fetch: bool = False
     cutout_eligible: Literal["first", "last", "brightest"] = "brightest"
@@ -201,22 +220,18 @@ class T3NuclearFilterCandidates(AbsPhotoT3Unit, AbsTabulatedT2Unit):
     )
     ztf_archive_url: str | None = None
 
+    #: infos to include
     fritzlink: bool = True
-
     local_catalogs: list[str] = []  # Names of local catalogs to include
 
+    #: snr for mag conversion
     min_snr: float = 5
 
+    #: how many candidates to include
     max_per_category: int = 100
-
     max_iter: int | None = None
 
-    calibration_indices: list[StockId] | None = None
-
     check_all_dia_sources: bool = True
-
-    observation_time_min: str
-    observation_time_max: str
 
     def post_init(self) -> None:
         """
@@ -293,13 +308,17 @@ class T3NuclearFilterCandidates(AbsPhotoT3Unit, AbsTabulatedT2Unit):
                 ):
                     continue
 
+                (attributes, z) = attributes_from_t2(tran_view)
+                photz_list = photz_from_t2s(
+                    tran_view, local_catalogs=self.local_catalogs
+                )
+
                 # --------------------------------------------
                 # Cutouts
                 # --------------------------------------------
 
                 cutouts = None
-                cutout_cache_key = None
-                photopoints = self._get_photopoints_any_id(tran_view)
+                photopoints = [dp for dp in tran_view.t0 or [] if is_flux_dp(dp)]
                 if not photopoints:
                     self.logger.debug("No photopoints", extra={"stock": tran_view.id})
                     continue
@@ -336,10 +355,6 @@ class T3NuclearFilterCandidates(AbsPhotoT3Unit, AbsTabulatedT2Unit):
                             filtered = {k: v for k, v in raw.items() if v}
                             if filtered:
                                 cutouts = filtered
-                                try:
-                                    cutout_cache_key = str(next(iter(filtered.keys())))
-                                except Exception:
-                                    cutout_cache_key = name
                                 self.logger.debug(
                                     "Found complemented cutouts",
                                     extra={
@@ -359,9 +374,6 @@ class T3NuclearFilterCandidates(AbsPhotoT3Unit, AbsTabulatedT2Unit):
                 dec = summary["lsst_obj_dec"]
 
                 title = f"{self.titleprefix}: {name!r}-{ampelid!r} @ RA {ra:.3f} Dec {dec:.3f}"
-
-                (attributes, z) = attributes_from_t2(tran_view)
-                photz_list = photz_from_t2s(tran_view)
 
                 tnsname = None
                 if (
@@ -391,9 +403,6 @@ class T3NuclearFilterCandidates(AbsPhotoT3Unit, AbsTabulatedT2Unit):
                     tnsname=tnsname,
                     z=z,
                     cutouts=cutouts,
-                    cutout_cache_key=cutout_cache_key,
-                    finder_cache_dir=self.finder_cache_dir,
-                    cutout_cache_dir=self.cutout_cache_dir,
                     finder_matches=[],
                     title=title,
                 )

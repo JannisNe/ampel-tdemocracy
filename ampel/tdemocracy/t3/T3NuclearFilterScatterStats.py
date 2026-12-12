@@ -93,10 +93,34 @@ class T3NuclearFilterScatterStats(AbsPhotoT3Unit):
         # typical distances and uncertainties
         fig, ax = plt.subplots()
         ax.hist(summary_table["std"], density=True)
-        ax.set_xlabel(r"$\sigma$")
+        ax.set_xlabel(r"$\sigma$ [arcsec]")
         ax.set_ylabel("density")
         fig.tight_layout()
         fig.savefig(self._out_dir / "std_hist.pdf")
+        plt.close()
+
+        fig, axs = plt.subplots(nrows=len(RUBIN_BANDS), figsize=(5, 7.5), sharex="all")
+        for b, ax in zip(RUBIN_BANDS, axs, strict=True):
+            rms = summary_table[f"{b}_std"] * 3600
+            qs = np.nanquantile(rms, q=[0.05, 0.5, 0.95])
+            ax.hist(
+                rms,
+                density=True,
+                histtype="bar",
+                ec="white",
+                alpha=0.8,
+                color=BANDPASSES[b]["c"],
+                label=BANDPASSES[b]["label"],
+            )
+            ax.legend()
+            ax.axvline(qs[1], color="k", ls="--")
+            ylim = ax.get_ylim()
+            ax.fill_between(qs[[0, -1]], y1=100, color="k", alpha=0.2, ec="none")
+            ax.set_ylim(ylim)
+        axs[-1].set_xlabel(r"$\sigma$ [arcsec]")
+        fig.supylabel("density")
+        fig.tight_layout()
+        fig.savefig(self._out_dir / "std_hist_per_band.pdf")
         plt.close()
 
         fig, ax = plt.subplots()

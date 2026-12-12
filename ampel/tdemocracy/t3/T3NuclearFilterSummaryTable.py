@@ -80,9 +80,11 @@ class T3NuclearFilterSummaryTable(AbsPhotoT3Unit):
             # calculate separation between bands
             selm = table["selected"]
             band_separations = []
+            band_scatter = []
             for f in self.bands:
                 m = table["band"] == f
                 if any(bandm := (m & selm)) and any(nbandm := ~m & selm):
+                    # separation between band mean and other bands mean
                     band_table = table[bandm]
                     band_mean_pos = mean_position(
                         band_table["ra"],
@@ -100,8 +102,18 @@ class T3NuclearFilterSummaryTable(AbsPhotoT3Unit):
                     band_separations.append(
                         band_mean_pos.separation(not_band_mean_pos).to_value("deg")
                     )
+
+                    # scatter per band
+                    separations = (
+                        SkyCoord(band_table["ra"], band_table["dec"], unit="deg")
+                        .separation(band_mean_pos)
+                        .to_value("deg")
+                    )
+                    band_scatter.append(np.std(separations))
+
                 else:
                     band_separations.append(np.nan)
+                    band_scatter.append(np.nan)
 
             rows.append(
                 (
@@ -115,6 +127,7 @@ class T3NuclearFilterSummaryTable(AbsPhotoT3Unit):
                     mean_pos.circularized_error,
                     mean_pos.n_sources,
                     *band_separations,
+                    *band_scatter,
                 )
             )
 
@@ -131,7 +144,8 @@ class T3NuclearFilterSummaryTable(AbsPhotoT3Unit):
                 "circularized_error",
                 "n_sources",
             ]
-            + [f"{b}_sep" for b in self.bands],
+            + [f"{b}_sep" for b in self.bands]
+            + [f"{b}_std" for b in self.bands],
         )
 
         return {c: summary_table[c].tolist() for c in summary_table.colnames}

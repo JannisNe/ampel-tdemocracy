@@ -1,3 +1,4 @@
+import warnings
 from collections.abc import Generator
 from pathlib import Path
 
@@ -8,6 +9,10 @@ from astropy_healpix import HEALPix
 from matplotlib import pyplot as plt
 from matplotlib.cm import ScalarMappable
 from matplotlib.colors import Normalize
+
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore")
+    from ligo.skymap import plot  # type: ignore  # noqa: F401
 
 from ampel.abstract.AbsPhotoT3Unit import AbsPhotoT3Unit
 from ampel.abstract.AbsT3Unit import T
@@ -39,7 +44,8 @@ class T3NuclearFilterScatterStats(AbsPhotoT3Unit):
         values = np.zeros(hp.npix, dtype=int)
         pix_ind, count = np.unique(
             hp.lonlat_to_healpix(
-                summary_table["ra"] * u.deg, summary_table["dec"] * u.deg
+                summary_table["lsst_obj_ra"] * u.deg,
+                summary_table["lsst_obj_dec"] * u.deg,
             ),
             return_counts=True,
         )
@@ -54,7 +60,7 @@ class T3NuclearFilterScatterStats(AbsPhotoT3Unit):
         plt.close()
 
         fig, ax = plt.subplots()
-        ax.hist(summary_table["ra"], bins=50, label="all")
+        ax.hist(summary_table["lsst_obj_offset"] * 3600, bins=50, label="all")
         ax.legend()
         ax.set_xlabel(r"offset [arcsec]")
         ax.set_ylabel("counts")
@@ -65,10 +71,10 @@ class T3NuclearFilterScatterStats(AbsPhotoT3Unit):
             nrows=len(RUBIN_BANDS), figsize=(5, 7.5), sharex="all", sharey="all"
         )
         cs = [f"{b}_sep" for b in RUBIN_BANDS]
-        dfc = summary_table[cs]
+        dfc = summary_table[cs].to_pandas()
         m = dfc.notna().sum(axis=1) > 2  # at least three bands
         for c, b, ax in zip(cs, RUBIN_BANDS, axs, strict=True):
-            data = dfc.loc[m, c]
+            data = dfc.loc[m, c] * 3600
             if any(data):
                 ax.hist(
                     data,

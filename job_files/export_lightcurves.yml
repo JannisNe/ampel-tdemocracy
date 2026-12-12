@@ -37,13 +37,16 @@ task:
       config:
         execute:
           - unit: T3CollectTables
-            config:
+            config:  &dp_table
               tabulator:
                 - unit: LSSTT2Tabulator
                   config:
                     zp: 31.4
-                    tags: [ "LSST_DP", "LSST_FP" ]
+                    tags: [ "LSST_DP"]
                     convert2jd: false
+                  secrets:
+                  override:
           - unit: T3ExportNuclearFilterLightcurves
             config:
               save_dir: /Users/jannisnecker/Desktop/sjoerts_data
+              t3table_config: *dp_table

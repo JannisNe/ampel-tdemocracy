@@ -8,12 +8,13 @@ from ampel.abstract.AbsT3Unit import T
 from ampel.abstract.AbsTabulatedT2Unit import AbsTabulatedT2Unit
 from ampel.struct.T3Store import T3Store
 from ampel.struct.UnitResult import UnitResult
-from ampel.types import T3Send, UBson
+from ampel.types import JDict, T3Send, UBson
 
 
 class T3ExportNuclearFilterLightcurves(AbsPhotoT3Unit, AbsTabulatedT2Unit):
     #: directory to save the data
     save_dir: str
+    t3table_config: None | int | JDict = None
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -25,7 +26,7 @@ class T3ExportNuclearFilterLightcurves(AbsPhotoT3Unit, AbsTabulatedT2Unit):
         gen: Generator[T, T3Send, None],
         t3s: T3Store,
     ) -> UBson | UnitResult:
-        t3tables = t3s.get_mandatory_view("T3CollectTables")
+        t3tables = t3s.get_mandatory_view("T3CollectTables", config=self.t3table_config)
         try:
             tables = dict(t3tables.body)
         except TypeError as e:

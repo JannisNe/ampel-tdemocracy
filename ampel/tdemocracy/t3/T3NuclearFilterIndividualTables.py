@@ -13,7 +13,7 @@ from ampel.struct.UnitResult import UnitResult
 from ampel.types import T3Send, UBson
 
 
-class T3CollectTables(AbsPhotoT3Unit, AbsTabulatedT2Unit):
+class T3NuclearFilterIndividualTables(AbsPhotoT3Unit, AbsTabulatedT2Unit):
     def process(
         self,
         gen: Generator[T, T3Send, None],
@@ -38,26 +38,18 @@ class T3CollectTables(AbsPhotoT3Unit, AbsTabulatedT2Unit):
             # collect datapoints selected by T2NuclearFilter
             if tran_view.t0 is None:
                 raise RuntimeError(f"No T0 data found for {stock_id}")
-            dp_ids = [p.id for p in report.photometry]
-            datapoints = {
-                int(
-                    dp["body"].get("diaSourceId", dp["body"].get("diaForcedSourceId"))
-                ): DataPoint(**dp)
-                for dp in tran_view.t0
-                if any(
-                    [
-                        dp["body"].get(kk) in dp_ids
-                        for kk in ["diaSourceId", "diaForcedSourceId"]
-                    ]
-                )
-            }
+            datapoints = [DataPoint(**dp) for dp in tran_view.t0]
 
             # assemble table
-            flux_table = self.get_flux_table(datapoints.values())
+            flux_table = self.get_flux_table(datapoints)
+            dp_ids = [p.id for p in report.photometry]
+            flux_table["selected"] = [
+                dp_id in dp_ids for (dp_id,) in flux_table.iterrows("id")
+            ]
             for k in ["ra", "dec", "raErr", "decErr"]:
                 flux_table[k] = [
-                    datapoints[dpid]["body"].get(k, np.nan)
-                    for (dpid,) in flux_table.iterrows("id")
+                    datapoints[dp_id]["body"].get(k, np.nan)
+                    for (dp_id,) in flux_table.iterrows("id")
                 ]
 
             # calculate offset to mean position
@@ -75,6 +67,9 @@ class T3CollectTables(AbsPhotoT3Unit, AbsTabulatedT2Unit):
                 dra_host, ddec_host = dp_coords.spherical_offsets_to(host_coord)
                 flux_table["host_dra"] = dra_host
                 flux_table["host_ddec"] = ddec_host
+                flux_table["host_sep"] = dp_coords.separation(host_coord).to_value(
+                    "deg"
+                )
             else:
                 flux_table["host_dra"] = np.nan
                 flux_table["host_ddec"] = np.nan

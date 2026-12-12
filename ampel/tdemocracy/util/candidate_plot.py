@@ -162,9 +162,6 @@ def fig_from_fluxtable(
     title: None | str = None,
     grid_interval: None | int = None,
     t_0_jd: None | float = None,
-    finder_cache_dir: None | str = ".",
-    cutout_cache_dir: None | str = ".",
-    cutout_cache_key: str | None = None,
     finder_matches: list[dict[str, Any]] | None = None,
 ):
     """
@@ -298,8 +295,6 @@ def fig_from_fluxtable(
             plot_cutouts_and_get_fov(
                 cutouts=cutouts,
                 axes=[cutoutsci, cutouttemp, cutoutdiff],
-                cache_dir=cutout_cache_dir,
-                cache_key=cutout_cache_key or name,
             )
             or 10
         )
@@ -330,8 +325,6 @@ def fig_from_fluxtable(
         cutoutfinder,
         ra,
         dec,
-        cache_dir=finder_cache_dir,
-        name=name,
         size=240,
         fov_arcsec=cutout_fov,
         crosshair_gap_frac=0.1,

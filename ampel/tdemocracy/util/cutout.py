@@ -1,9 +1,7 @@
 import base64
 import gzip
 import io
-import os
 from collections.abc import Mapping, Sequence
-from contextlib import suppress
 from gzip import BadGzipFile
 from typing import Literal
 
@@ -126,12 +124,9 @@ def cutout_fov_arcsec(data2d: np.ndarray, hdr: fits.Header) -> float | None:
         return None
 
 
+@cachier()
 def get_cached_cutout_image(
     data_bytes: bytes,
-    *,
-    cache_dir: str | None,
-    cache_key: str,
-    cutout_type: str,
 ) -> tuple[np.ndarray, float | None]:
     """
     Return a display-ready 2D cutout image and its FoV in arcsec.
@@ -141,25 +136,6 @@ def get_cached_cutout_image(
       - optional rotation
       - stretch / normalization for imshow
     """
-    cache_path = None
-    if cache_dir is not None:
-        os.makedirs(cache_dir, exist_ok=True)
-        cache_path = os.path.join(cache_dir, f"{cache_key}_{cutout_type}.npz")
-        if os.path.isfile(cache_path):
-            try:
-                cached = np.load(cache_path, allow_pickle=True)
-                data = np.asarray(cached["data"], dtype=float)
-                fov = cached["fov"]
-                fov_val: float | None
-                if np.ndim(fov) == 0:
-                    fov_scalar = float(fov)
-                    fov_val = fov_scalar if np.isfinite(fov_scalar) else None
-                else:
-                    fov_val = None
-                return data, fov_val
-            except Exception:
-                pass
-
     data, hdr = load_cutout_image(data_bytes, return_header=True)
     cutout_fov = cutout_fov_arcsec(data, hdr)
 
@@ -189,14 +165,6 @@ def get_cached_cutout_image(
             denom = 1.0
         data_ = visualization.AsinhStretch()((data - vmin) / denom)
 
-    if cache_path is not None:
-        with suppress(Exception):
-            np.savez(
-                cache_path,
-                data=np.asarray(data_, dtype=float),
-                fov=np.nan if cutout_fov is None else float(cutout_fov),
-            )
-
     return np.asarray(data_, dtype=float), cutout_fov
 
 
@@ -207,54 +175,15 @@ def create_stamp_plot(
     *,
     ra: float | None = None,
     dec: float | None = None,
-    cache_dir: str | None = None,
-    cache_key: str | None = None,
 ) -> float | None:
     """
     Render a Science/Template/Difference cutout into the provided axes and
     return an FOV in arcseconds to use as the finder FOV.
     """
     data_bytes = next(iter(cutouts.values()))[f"cutout{cutout_type}"]
-
-    if cache_key is not None:
-        data_, cutout_fov = get_cached_cutout_image(
-            data_bytes,
-            cache_dir=cache_dir,
-            cache_key=cache_key,
-            cutout_type=cutout_type,
-        )
-    else:
-        data, hdr = load_cutout_image(data_bytes, return_header=True)
-        cutout_fov = cutout_fov_arcsec(data, hdr)
-
-        rotpa = hdr.get("ROTPA", None)
-        if rotpa is not None:
-            try:
-                angle = -float(rotpa)
-                data = ndimage.rotate(
-                    data,
-                    angle=angle,
-                    reshape=False,
-                    order=1,
-                    mode="constant",
-                    cval=np.nan,
-                    prefilter=False,
-                )
-            except Exception:
-                pass
-
-        finite = np.isfinite(data)
-        if not np.any(finite):
-            ax.set_xticks([])
-            ax.set_yticks([])
-            ax.set_title(cutout_type, fontdict={"fontsize": "small"})
-            return None
-
-        vmin, vmax = np.percentile(data[finite], [50, 99.5])
-        denom = vmax - vmin
-        if not np.isfinite(denom) or denom <= 0:
-            denom = 1.0
-        data_ = visualization.AsinhStretch()((data - vmin) / denom)
+    data_, cutout_fov = get_cached_cutout_image(
+        data_bytes,
+    )
 
     finite2 = np.isfinite(data_)
     if not np.any(finite2):
@@ -289,8 +218,6 @@ def plot_cutouts_and_get_fov(
     *,
     cutouts,
     axes,
-    cache_dir: str | None,
-    cache_key: str,
 ) -> float | None:
     """
     Render Science/Template/Difference cutouts into the provided axes and
@@ -302,8 +229,6 @@ def plot_cutouts_and_get_fov(
             cutouts=cutouts,
             ax=ax_,
             cutout_type=typ,
-            cache_dir=cache_dir,
-            cache_key=cache_key,
         )
         if cutout_fov is None and fov is not None and np.isfinite(fov):
             cutout_fov = float(fov)

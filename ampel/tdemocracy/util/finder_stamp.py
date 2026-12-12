@@ -1,9 +1,9 @@
 import io
-from pathlib import Path
 from typing import Any
 
 import numpy as np
 import requests
+from cachier import cachier
 
 COLORS = ["orangered", "lime", "magenta", "aqua", "hotpink"]
 
@@ -184,6 +184,7 @@ def add_match_legend(ax, groups):
             break
 
 
+@cachier()
 def get_finder_stamp(
     ra: float,
     dec: float,
@@ -305,8 +306,6 @@ def render_finder_stamp(
     ra: float,
     dec: float,
     *,
-    cache_dir: str | None,
-    name: str,
     size: int = 240,
     fov_arcsec: float = 45,
     crosshair_gap_frac: float = 0.1,
@@ -323,23 +322,7 @@ def render_finder_stamp(
     - Adding a legend with the grouped matches.
     """
     try:
-        if cache_dir is not None:
-            cache_key = f"{name}-{ra:.4f}-{dec:.4f}-{size}-{fov_arcsec:.4f}"
-            cache_path = Path(cache_dir) / f"{cache_key}_FINDER.npz"
-            if cache_path.exists():
-                cached = np.load(cache_path, allow_pickle=True)
-                stamp = cached["data"]
-                label = str(cached["label"])  # type: str | None
-            else:
-                stamp, label = get_finder_stamp(
-                    ra, dec, size=size, fov_arcsec=fov_arcsec
-                )
-                if stamp is not None and label is not None:
-                    np.savez(
-                        cache_path, data=np.asarray(stamp, dtype=float), label=label
-                    )
-        else:
-            stamp, label = get_finder_stamp(ra, dec, size=size, fov_arcsec=fov_arcsec)
+        stamp, label = get_finder_stamp(ra, dec, size=size, fov_arcsec=fov_arcsec)
     except Exception:
         stamp, label = None, None
 

@@ -5,13 +5,12 @@ from astropy.table import Table
 
 from ampel.abstract.AbsPhotoT3Unit import AbsPhotoT3Unit
 from ampel.abstract.AbsT3Unit import T
-from ampel.abstract.AbsTabulatedT2Unit import AbsTabulatedT2Unit
 from ampel.struct.T3Store import T3Store
 from ampel.struct.UnitResult import UnitResult
 from ampel.types import JDict, T3Send, UBson
 
 
-class T3NuclearFilterExportLightcurves(AbsPhotoT3Unit, AbsTabulatedT2Unit):
+class T3NuclearFilterExportLightcurves(AbsPhotoT3Unit):
     #: directory to save the data
     save_dir: str
     t3table_config: None | int | JDict = None

@@ -280,3 +280,28 @@ def create_stamp_plot(
         ax.set_yticks([])
     ax.set_title(cutout_type, fontdict={"fontsize": "small"})
     return cutout_fov
+
+
+def plot_cutouts_and_get_fov(
+    *,
+    cutouts,
+    axes,
+    cache_dir: str | None,
+    cache_key: str,
+) -> float | None:
+    """
+    Render Science/Template/Difference cutouts into the provided axes and
+    return an FOV in arcseconds to use as the finder FOV.
+    """
+    cutout_fov = None
+    for ax_, typ in zip(axes, ["Science", "Template", "Difference"], strict=False):
+        fov = create_stamp_plot(
+            cutouts=cutouts,
+            ax=ax_,
+            cutout_type=typ,
+            cache_dir=cache_dir,
+            cache_key=cache_key,
+        )
+        if cutout_fov is None and fov is not None and np.isfinite(fov):
+            cutout_fov = float(fov)
+    return cutout_fov

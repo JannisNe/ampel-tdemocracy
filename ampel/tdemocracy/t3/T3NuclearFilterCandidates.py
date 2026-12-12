@@ -7,7 +7,6 @@ from matplotlib import pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 
 from ampel.abstract.AbsPhotoT3Unit import AbsPhotoT3Unit
-from ampel.abstract.AbsTabulatedT2Unit import AbsTabulatedT2Unit
 from ampel.content.DataPoint import DataPoint
 from ampel.struct.T3Store import T3Store
 from ampel.struct.UnitResult import UnitResult
@@ -198,7 +197,7 @@ def is_flux_dp(dp: DataPoint) -> bool:
     return False
 
 
-class T3NuclearFilterCandidates(AbsPhotoT3Unit, AbsTabulatedT2Unit):
+class T3NuclearFilterCandidates(AbsPhotoT3Unit):
     """
     Create a (pdf) plot summarizing lightcurves of candidates provided to the unit.
     """
@@ -323,7 +322,7 @@ class T3NuclearFilterCandidates(AbsPhotoT3Unit, AbsTabulatedT2Unit):
                     self.logger.debug("No photopoints", extra={"stock": tran_view.id})
                     continue
 
-                name = " ".join(map(str, self.get_stock_name(photopoints)))
+                name = tran_view.id
 
                 if self.include_cutouts:
                     if self.internal_cutout_fetch:

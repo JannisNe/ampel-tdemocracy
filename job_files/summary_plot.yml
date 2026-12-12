@@ -46,3 +46,12 @@ task:
       config:
         execute:
           - unit: T3NuclearFilterSummaryTable
+          - unit: T3NuclearFilterCandidates
+            config:
+              out_dir: /Users/jannisnecker/Desktop/testcand
+              save_png: false
+              include_cutouts: true
+              internal_cutout_fetch: true
+              lsst_archive_insecure: true
+              cutout_eligible: brightest
+              max_per_category: 200

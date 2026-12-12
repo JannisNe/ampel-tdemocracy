@@ -115,7 +115,7 @@ class T3NuclearFilterSummaryTable(AbsPhotoT3Unit):
             )
 
         summary_table = Table(
-            rows,
+            np.array(rows),
             names=[
                 "lsst_obj_offset",
                 "passed",

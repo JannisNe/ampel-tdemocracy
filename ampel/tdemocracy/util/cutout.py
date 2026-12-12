@@ -2,9 +2,10 @@ import base64
 import gzip
 import io
 import os
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from gzip import BadGzipFile
+from typing import Literal
 
 import backoff
 import numpy as np
@@ -16,6 +17,8 @@ from astropy.wcs.utils import proj_plane_pixel_scales
 from cachier import cachier
 from matplotlib.colors import Normalize
 from scipy import ndimage
+
+from ampel.content.DataPoint import DataPoint
 
 ARCHIVE_URL = "https://lsst-archive.ampel.zeuthen.desy.de/api/lsst/archive/v1/"
 NO_CUTOUT = -1
@@ -305,3 +308,114 @@ def plot_cutouts_and_get_fov(
         if cutout_fov is None and fov is not None and np.isfinite(fov):
             cutout_fov = float(fov)
     return cutout_fov
+
+
+def select_lsst_cutout_candidates(
+    photopoints: Sequence[DataPoint],
+    cutout_eligible: Literal["first", "last", "brightest"],
+    cutout_fallback_min_separation_hours: float,
+) -> list[int]:
+    """
+    Selects the LSST cutout candidates from a list of photopoints.
+
+    If cutout_eligible == "last", the candidates are returned in reverse order.
+    If cutout_eligible == "first", the candidates are returned in their original order.
+    If cutout_eligible == "brightest", the candidates are sorted by their psfFlux in descending order.
+    Otherwise, the candidates are returned in reverse order.
+
+    Candidates with a midpointMjdTai closer than cutout_fallback_min_separation_hours to the previously
+    accepted candidates are skipped. In this way, the same observation run is not selected twice.
+    """
+    pps = sorted(
+        [
+            pp
+            for pp in photopoints
+            if "LSST_DP" in pp.get("tag", [])
+            and isinstance(pp.get("body"), dict)
+            and pp["body"].get("diaSourceId") is not None
+            and pp["body"].get("midpointMjdTai") is not None
+        ],
+        key=lambda pp: pp["body"]["midpointMjdTai"],
+    )
+
+    if not pps:
+        return []
+
+    def _diasource_id(pp: DataPoint) -> int:
+        body = pp.get("body", {})
+        dsid = body.get("diaSourceId")
+        if dsid is None:
+            raise KeyError(
+                f"No diaSourceId in photopoint body keys={list(body.keys())}"
+            )
+        return int(dsid)
+
+    if cutout_eligible == "last":
+        ordered = list(reversed(pps))
+    elif cutout_eligible == "first":
+        ordered = pps
+    elif cutout_eligible == "brightest":
+        ordered = sorted(
+            pps,
+            key=lambda pp: float(pp["body"].get("psfFlux", float("-inf"))),
+            reverse=True,
+        )
+    else:
+        ordered = list(reversed(pps))
+
+    sep_days = max(float(cutout_fallback_min_separation_hours), 0.0) / 24.0
+
+    candids: list[int] = []
+    accepted_times: list[float] = []
+    seen_ids: set[int] = set()
+
+    for pp in ordered:
+        body = pp.get("body", {})
+
+        try:
+            candid = _diasource_id(pp)
+            t = float(body["midpointMjdTai"])
+        except Exception:
+            continue
+
+        if candid in seen_ids:
+            continue
+
+        if (
+            accepted_times
+            and sep_days > 0
+            and min(abs(t - t0) for t0 in accepted_times) < sep_days
+        ):
+            continue
+
+        seen_ids.add(candid)
+        accepted_times.append(t)
+        candids.append(candid)
+
+    return candids
+
+
+def build_cutouts_from_photopoints(
+    photopoints: Sequence[DataPoint],
+    cutout_eligible: Literal["first", "last", "brightest"],
+    cutout_fallback_min_separation_hours: float,
+    max_tries: int = 1,
+) -> tuple[Mapping[str, Mapping[str, bytes]] | None, str | None]:
+    """
+    Build cutouts from a list of photopoints.
+
+    This function tries to find a matching cutout for each photopoint in the list.
+    It will return the first matching cutout it finds.
+    """
+    max_tries = max(max_tries, 1)
+
+    lsst_candids = select_lsst_cutout_candidates(
+        photopoints, cutout_eligible, cutout_fallback_min_separation_hours
+    )
+    for candid in lsst_candids[:max_tries]:
+        cutout = download_lsst_cutout(candid)
+        if cutout is not None:
+            cache_key = f"LSST_{candid}"
+            return {cache_key: cutout}, cache_key
+
+    return None, None

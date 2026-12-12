@@ -13,6 +13,8 @@ from ampel.types import JDict, T3Send, UBson
 class T3NuclearFilterExportLightcurves(AbsPhotoT3Unit):
     #: directory to save the data
     save_dir: str
+
+    #: config of T3NuclearFilterIndividualTables to use
     t3table_config: None | int | JDict = None
 
     def __init__(self, **kwargs):

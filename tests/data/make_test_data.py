@@ -17,7 +17,7 @@ from ampel.cli.JobCommand import JobCommand
 LOGGER = logging.getLogger()
 JOB_FILE_PATH = Path(__file__).parent.parent.parent / "job_files" / "nuclear_stream.yml"
 DATA_DIR = Path(__file__).parent
-INPUT_DATA = DATA_DIR / "lsst-alerts-2026-07-05--2026-07-06-r0.8.parquet"
+INPUT_DATA = DATA_DIR / "lsst-alerts-2026-11-08--2026-11-09-r0.8.parquet"
 MONGO_PREFIX = "nuclear_stream_test_data"
 RESULT_ADAPTER_CONFIG = (
     "                  result_adapter:\n"
@@ -29,7 +29,7 @@ RESULT_ADAPTER_CONFIG = (
     "                          label: scimma/neckerja/user\n"
     "                        password:\n"
     "                          label: scimma/neckerja/password\n"
-    "                      topic: Ampel-TDEmocracy.nucelar-stream-dev\n"
+    "                      topic: Ampel-TDEmocracy.nuclear-stream\n"
     "                      model: tdemocracy.model.NuclearTransientReport\n"
     "                      message_path: report\n"
     "                      condition_path: passed\n"

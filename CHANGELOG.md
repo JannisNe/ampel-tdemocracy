@@ -1,5 +1,10 @@
 # Changelog
 
+## latest
+### Bug fixes:
+* A bug prevented template fluxes from being calculated and reported (see [this issue](https://github.com/JannisNe/ampel-tdemocracy/issues/9))
+
+
 ## v0.0.7
 ### Filter change:
 The sample standard deviation was previously computet with a degree-of-freedom of 0, which is not correct. It is now computed with a degree-of-freedom of 1 (see [this commit](fe2e52c4032c617fe5f9fc2091c1d9fa5bee71bd)).

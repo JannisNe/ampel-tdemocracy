@@ -147,7 +147,7 @@ class T2NuclearFilter(AbsTiedStateT2Unit, AbsTabulatedT2Unit, LasairAnnotator):
             band_dps = [
                 dp["body"]["templateFlux"]
                 for dp in datapoints
-                if ("templateFlux" in dp) and (dp["body"]["band"] == b)
+                if ("templateFlux" in dp["body"]) and (dp["body"]["band"] == b)
             ]
             if any(band_dps):
                 median, perc5, perc95 = np.quantile(

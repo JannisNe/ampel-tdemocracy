@@ -21,14 +21,14 @@ class T3NuclearFilterIndividualTables(AbsBufferComplement, AbsTabulatedT2Unit):
             tran_view = TransientView.of(buf)
             t2_nuclear_filter_res = tran_view.get_latest_t2_body("T2NuclearFilter")
             if not isinstance(t2_nuclear_filter_res, dict):
-                raise RuntimeError(f"No T2NuclearFilter data found for {stock_id}")
+                raise RuntimeError(f"No T2NuclearFilter data found for {stock_id!r}")
             report = NuclearTransientReport.model_validate(
                 t2_nuclear_filter_res["report"]
             )
 
             # collect datapoints selected by T2NuclearFilter
             if tran_view.t0 is None:
-                raise RuntimeError(f"No T0 data found for {stock_id}")
+                raise RuntimeError(f"No T0 data found for {stock_id!r}")
             datapoints = {
                 dp["body"].get("diaSourceId")
                 or dp["body"].get("diaForcedSourceId"): DataPoint(**dp)

@@ -10,10 +10,9 @@ from scipy.stats import chi2, kstest
 from ampel.abstract.AbsPhotoT3Unit import AbsPhotoT3Unit
 from ampel.abstract.AbsT3Unit import T
 from ampel.struct.T3Store import T3Store
-from ampel.struct.UnitResult import UnitResult
 from ampel.tdemocracy.t3.T3NuclearFilterScatterStats import RUBIN_BANDS
 from ampel.tdemocracy.util.candidate_plot import BANDPASSES
-from ampel.types import StockId, T3Send, UBson
+from ampel.types import StockId, T3Send
 
 
 class T3NuclearFilterCalibration(AbsPhotoT3Unit):
@@ -35,7 +34,7 @@ class T3NuclearFilterCalibration(AbsPhotoT3Unit):
         self,
         gen: Generator[T, T3Send, None],
         t3s: T3Store,  # noqa: ARG002
-    ) -> UBson | UnitResult:
+    ) -> None:
         # collect complemented info
         calibration_sources = {}
         for tran_view in gen:
@@ -100,5 +99,3 @@ class T3NuclearFilterCalibration(AbsPhotoT3Unit):
         fig.supylabel("density")
         fig.savefig(self._filename)
         plt.close()
-
-        return

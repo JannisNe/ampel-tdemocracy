@@ -9,11 +9,10 @@ from matplotlib.backends.backend_pdf import PdfPages
 from ampel.abstract.AbsPhotoT3Unit import AbsPhotoT3Unit
 from ampel.content.DataPoint import DataPoint
 from ampel.struct.T3Store import T3Store
-from ampel.struct.UnitResult import UnitResult
 from ampel.tdemocracy.T2NuclearFilter import NuclearFilterResult
 from ampel.tdemocracy.util.candidate_plot import fig_from_fluxtable
 from ampel.tdemocracy.util.cutout import build_cutouts_from_photopoints
-from ampel.types import T3Send, UBson
+from ampel.types import T3Send
 from ampel.view.TransientView import TransientView
 
 
@@ -247,7 +246,7 @@ class T3NuclearFilterCandidates(AbsPhotoT3Unit):
         self,
         gen: Generator[TransientView, T3Send, None],
         t3s: None | T3Store = None,
-    ) -> UBson | UnitResult:
+    ) -> None:
         # set up counters
         n_passed = 0
         n_failed = 0
@@ -325,6 +324,8 @@ class T3NuclearFilterCandidates(AbsPhotoT3Unit):
                     continue
 
                 name = tran_view.id
+                if isinstance(name, bytes):
+                    name = name.decode()
 
                 if self.include_cutouts:
                     if self.internal_cutout_fetch:
@@ -390,7 +391,7 @@ class T3NuclearFilterCandidates(AbsPhotoT3Unit):
                 # --------------------------------------------
 
                 fig, _axes = fig_from_fluxtable(
-                    name,
+                    str(name),
                     str(ampelid),
                     ra,
                     dec,
@@ -414,7 +415,7 @@ class T3NuclearFilterCandidates(AbsPhotoT3Unit):
                     failed_pdf.savefig(fig)
                     n_failed += 1
                 if self.save_png:
-                    plt.savefig(self._out_dir / f"{tran_view.id}.png")
+                    plt.savefig(self._out_dir / f"{tran_view.id!r}.png")
                 plt.close(fig)
 
                 n_iter += 1

@@ -54,7 +54,7 @@ class T3NuclearFilterSummaryTable(AbsPhotoT3Unit):
             # collect T2NuclearFilter result
             t2_nuclear_filter_res = tran_view.get_latest_t2_body("T2NuclearFilter")
             if not isinstance(t2_nuclear_filter_res, dict):
-                raise RuntimeError(f"No T2NuclearFilter data found for {stock_id}")
+                raise RuntimeError(f"No T2NuclearFilter data found for {stock_id!r}")
             nf_res = NuclearFilterResult.model_validate(t2_nuclear_filter_res)
             mean_pos = nf_res.report.mean_position
             mean_pos_coord = SkyCoord(
@@ -65,7 +65,7 @@ class T3NuclearFilterSummaryTable(AbsPhotoT3Unit):
 
             # get LSST_OBJ
             if tran_view.t0 is None:
-                raise RuntimeError(f"No T0 found for {stock_id}")
+                raise RuntimeError(f"No T0 found for {stock_id!r}")
             lsst_objs = [
                 dp
                 for dp in tran_view.t0

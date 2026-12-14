@@ -17,9 +17,8 @@ with warnings.catch_warnings():
 from ampel.abstract.AbsPhotoT3Unit import AbsPhotoT3Unit
 from ampel.abstract.AbsT3Unit import T
 from ampel.struct.T3Store import T3Store
-from ampel.struct.UnitResult import UnitResult
 from ampel.tdemocracy.util.candidate_plot import BANDPASSES
-from ampel.types import T3Send, UBson
+from ampel.types import T3Send
 
 RUBIN_BANDS = [f"lsst{b}" for b in "ugrizy"]
 
@@ -40,7 +39,7 @@ class T3NuclearFilterScatterStats(AbsPhotoT3Unit):
         self,
         gen: Generator[T, T3Send, None],  # noqa: ARG002
         t3s: T3Store,
-    ) -> UBson | UnitResult:
+    ) -> None:
         summary_doc = t3s.get_mandatory_view("T3NuclearFilterSummaryTable")
         summary_table = Table(summary_doc.body)
 

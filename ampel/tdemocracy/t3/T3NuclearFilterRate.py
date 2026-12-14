@@ -10,9 +10,8 @@ from matplotlib import pyplot as plt
 from ampel.abstract.AbsPhotoT3Unit import AbsPhotoT3Unit
 from ampel.abstract.AbsT3Unit import T
 from ampel.struct.T3Store import T3Store
-from ampel.struct.UnitResult import UnitResult
 from ampel.tdemocracy.util.nightsum import get_obs_log
-from ampel.types import T3Send, UBson
+from ampel.types import T3Send
 
 
 class T3NuclearFilterRate(AbsPhotoT3Unit):
@@ -34,7 +33,7 @@ class T3NuclearFilterRate(AbsPhotoT3Unit):
         self,
         gen: Generator[T, T3Send, None],
         t3s: T3Store,
-    ) -> UBson | UnitResult:
+    ) -> None:
         # gather the last diaSource, i.e. the triggering alert per T1 state
         rows = []
         for view in gen:

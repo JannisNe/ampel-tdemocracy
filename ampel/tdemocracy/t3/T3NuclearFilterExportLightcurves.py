@@ -5,8 +5,7 @@ from astropy.table import Table
 
 from ampel.abstract.AbsPhotoT3Unit import AbsPhotoT3Unit
 from ampel.struct.T3Store import T3Store
-from ampel.struct.UnitResult import UnitResult
-from ampel.types import T3Send, UBson
+from ampel.types import T3Send
 from ampel.view.TransientView import TransientView
 
 
@@ -23,7 +22,7 @@ class T3NuclearFilterExportLightcurves(AbsPhotoT3Unit):
         self,
         gen: Generator[TransientView, T3Send, None],
         t3s: T3Store,  # noqa: ARG002
-    ) -> UBson | UnitResult:
+    ):
         for view in gen:
             # unpack table
             if view.extra is None or not (
@@ -32,8 +31,8 @@ class T3NuclearFilterExportLightcurves(AbsPhotoT3Unit):
                 raise ValueError("No table found in extra")
             # saving to file
             stock_id = view.id
+            if isinstance(stock_id, bytes):
+                stock_id = stock_id.decode()
             fn = self._save_dir / f"{stock_id}_nuclear_filter.fits"
             Table(table_dict).write(fn, overwrite=True, format="fits")
             self.logger.debug(f"Wrote {fn}")
-
-        return

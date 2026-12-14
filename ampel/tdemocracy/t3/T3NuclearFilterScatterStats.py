@@ -25,6 +25,10 @@ RUBIN_BANDS = [f"lsst{b}" for b in "ugrizy"]
 
 
 class T3NuclearFilterScatterStats(AbsPhotoT3Unit):
+    """
+    Plots characterizing the positional scatter of datapoints
+    """
+
     #: output directory
     out_dir: str
 

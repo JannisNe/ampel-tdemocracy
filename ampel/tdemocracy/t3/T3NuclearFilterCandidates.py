@@ -199,7 +199,7 @@ def is_flux_dp(dp: DataPoint) -> bool:
 
 class T3NuclearFilterCandidates(AbsPhotoT3Unit):
     """
-    Create a (pdf) plot summarizing lightcurves of candidates provided to the unit.
+    Create a PDF summarizing lightcurves and T@ infos of accepted and rejected candidates
     """
 
     #: saving directories

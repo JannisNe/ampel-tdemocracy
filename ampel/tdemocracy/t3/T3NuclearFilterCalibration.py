@@ -17,6 +17,10 @@ from ampel.types import StockId, T3Send, UBson
 
 
 class T3NuclearFilterCalibration(AbsPhotoT3Unit):
+    """
+    Plot chi2 distribution of the scatter of datapoints around the catalog position
+    """
+
     #: filename
     filename: str
 

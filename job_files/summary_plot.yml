@@ -1,0 +1,68 @@
+name: earlyreleasetest
+
+mongo:
+  prefix: nucelar_stream_test_nov24
+  reset: false
+
+channel:
+- name: earlyrelease_ext
+  access: []
+  policy: []
+
+
+task:
+- title: Summery plots
+  unit: T3Processor
+  config:
+    raise_exc: true
+    supply:
+      unit: T3DefaultBufferSupplier
+      config:
+        select:
+          unit: T3StockSelector
+          config:
+            channel: earlyrelease_ext
+        load:
+          unit: T3SimpleDataLoader
+          config:
+            directives:
+              - STOCK
+              - T1
+              - T2DOC
+              - DATAPOINT
+            channel: earlyrelease_ext
+        complement:
+          - unit: T3NuclearFilterIndividualTables
+            config:
+              tabulator:
+                - unit: LSSTT2Tabulator
+                  config:
+                    zp: 31.4
+                    tags: [ "LSST_DP" ]
+                    convert2jd: false
+    stage:
+      unit: T3SequentialStager
+      config:
+        execute:
+          - unit: T3NuclearFilterSummaryTable
+          - unit: T3NuclearFilterCandidates
+            config:
+              out_dir: /Users/jannisnecker/Desktop/testcand
+              save_png: false
+              include_cutouts: true
+              internal_cutout_fetch: true
+              lsst_archive_insecure: true
+              cutout_eligible: brightest
+              max_per_category: 200
+          - unit: T3NuclearFilterScatterStats
+            config:
+                out_dir: /Users/jannisnecker/Desktop/testscatter
+          - unit: T3NuclearFilterCalibration
+            config:
+              filename: /Users/jannisnecker/Desktop/testcalib.pdf
+              calibration_indices: [170046091979391069, 170046091714625647, 170046091702566947, 170046091672682560, 170028526495334416, 313893023228362837, 313761042265538617, 313879818747773047, 313893022817845292]
+          - unit: T3NuclearFilterRate
+            config:
+              out_dir: /Users/jannisnecker/Desktop/testrate
+              observation_time_min: "2026-10-20"
+              observation_time_max: "2026-11-25"

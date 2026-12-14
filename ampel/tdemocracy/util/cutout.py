@@ -1,10 +1,9 @@
 import base64
 import gzip
 import io
-import os
-from collections.abc import Mapping
-from contextlib import suppress
+from collections.abc import Mapping, Sequence
 from gzip import BadGzipFile
+from typing import Literal
 
 import backoff
 import numpy as np
@@ -16,6 +15,8 @@ from astropy.wcs.utils import proj_plane_pixel_scales
 from cachier import cachier
 from matplotlib.colors import Normalize
 from scipy import ndimage
+
+from ampel.content.DataPoint import DataPoint
 
 ARCHIVE_URL = "https://lsst-archive.ampel.zeuthen.desy.de/api/lsst/archive/v1/"
 NO_CUTOUT = -1
@@ -123,12 +124,9 @@ def cutout_fov_arcsec(data2d: np.ndarray, hdr: fits.Header) -> float | None:
         return None
 
 
+@cachier()
 def get_cached_cutout_image(
     data_bytes: bytes,
-    *,
-    cache_dir: str | None,
-    cache_key: str,
-    cutout_type: str,
 ) -> tuple[np.ndarray, float | None]:
     """
     Return a display-ready 2D cutout image and its FoV in arcsec.
@@ -138,25 +136,6 @@ def get_cached_cutout_image(
       - optional rotation
       - stretch / normalization for imshow
     """
-    cache_path = None
-    if cache_dir is not None:
-        os.makedirs(cache_dir, exist_ok=True)
-        cache_path = os.path.join(cache_dir, f"{cache_key}_{cutout_type}.npz")
-        if os.path.isfile(cache_path):
-            try:
-                cached = np.load(cache_path, allow_pickle=True)
-                data = np.asarray(cached["data"], dtype=float)
-                fov = cached["fov"]
-                fov_val: float | None
-                if np.ndim(fov) == 0:
-                    fov_scalar = float(fov)
-                    fov_val = fov_scalar if np.isfinite(fov_scalar) else None
-                else:
-                    fov_val = None
-                return data, fov_val
-            except Exception:
-                pass
-
     data, hdr = load_cutout_image(data_bytes, return_header=True)
     cutout_fov = cutout_fov_arcsec(data, hdr)
 
@@ -186,14 +165,6 @@ def get_cached_cutout_image(
             denom = 1.0
         data_ = visualization.AsinhStretch()((data - vmin) / denom)
 
-    if cache_path is not None:
-        with suppress(Exception):
-            np.savez(
-                cache_path,
-                data=np.asarray(data_, dtype=float),
-                fov=np.nan if cutout_fov is None else float(cutout_fov),
-            )
-
     return np.asarray(data_, dtype=float), cutout_fov
 
 
@@ -204,54 +175,15 @@ def create_stamp_plot(
     *,
     ra: float | None = None,
     dec: float | None = None,
-    cache_dir: str | None = None,
-    cache_key: str | None = None,
 ) -> float | None:
     """
     Render a Science/Template/Difference cutout into the provided axes and
     return an FOV in arcseconds to use as the finder FOV.
     """
     data_bytes = next(iter(cutouts.values()))[f"cutout{cutout_type}"]
-
-    if cache_key is not None:
-        data_, cutout_fov = get_cached_cutout_image(
-            data_bytes,
-            cache_dir=cache_dir,
-            cache_key=cache_key,
-            cutout_type=cutout_type,
-        )
-    else:
-        data, hdr = load_cutout_image(data_bytes, return_header=True)
-        cutout_fov = cutout_fov_arcsec(data, hdr)
-
-        rotpa = hdr.get("ROTPA", None)
-        if rotpa is not None:
-            try:
-                angle = -float(rotpa)
-                data = ndimage.rotate(
-                    data,
-                    angle=angle,
-                    reshape=False,
-                    order=1,
-                    mode="constant",
-                    cval=np.nan,
-                    prefilter=False,
-                )
-            except Exception:
-                pass
-
-        finite = np.isfinite(data)
-        if not np.any(finite):
-            ax.set_xticks([])
-            ax.set_yticks([])
-            ax.set_title(cutout_type, fontdict={"fontsize": "small"})
-            return None
-
-        vmin, vmax = np.percentile(data[finite], [50, 99.5])
-        denom = vmax - vmin
-        if not np.isfinite(denom) or denom <= 0:
-            denom = 1.0
-        data_ = visualization.AsinhStretch()((data - vmin) / denom)
+    data_, cutout_fov = get_cached_cutout_image(
+        data_bytes,
+    )
 
     finite2 = np.isfinite(data_)
     if not np.any(finite2):
@@ -280,3 +212,135 @@ def create_stamp_plot(
         ax.set_yticks([])
     ax.set_title(cutout_type, fontdict={"fontsize": "small"})
     return cutout_fov
+
+
+def plot_cutouts_and_get_fov(
+    *,
+    cutouts,
+    axes,
+) -> float | None:
+    """
+    Render Science/Template/Difference cutouts into the provided axes and
+    return an FOV in arcseconds to use as the finder FOV.
+    """
+    cutout_fov = None
+    for ax_, typ in zip(axes, ["Science", "Template", "Difference"], strict=False):
+        fov = create_stamp_plot(
+            cutouts=cutouts,
+            ax=ax_,
+            cutout_type=typ,
+        )
+        if cutout_fov is None and fov is not None and np.isfinite(fov):
+            cutout_fov = float(fov)
+    return cutout_fov
+
+
+def select_lsst_cutout_candidates(
+    photopoints: Sequence[DataPoint],
+    cutout_eligible: Literal["first", "last", "brightest"],
+    cutout_fallback_min_separation_hours: float,
+) -> list[int]:
+    """
+    Selects the LSST cutout candidates from a list of photopoints.
+
+    If cutout_eligible == "last", the candidates are returned in reverse order.
+    If cutout_eligible == "first", the candidates are returned in their original order.
+    If cutout_eligible == "brightest", the candidates are sorted by their psfFlux in descending order.
+    Otherwise, the candidates are returned in reverse order.
+
+    Candidates with a midpointMjdTai closer than cutout_fallback_min_separation_hours to the previously
+    accepted candidates are skipped. In this way, the same observation run is not selected twice.
+    """
+    pps = sorted(
+        [
+            pp
+            for pp in photopoints
+            if "LSST_DP" in pp.get("tag", [])
+            and isinstance(pp.get("body"), dict)
+            and pp["body"].get("diaSourceId") is not None
+            and pp["body"].get("midpointMjdTai") is not None
+        ],
+        key=lambda pp: pp["body"]["midpointMjdTai"],
+    )
+
+    if not pps:
+        return []
+
+    def _diasource_id(pp: DataPoint) -> int:
+        body = pp.get("body", {})
+        dsid = body.get("diaSourceId")
+        if dsid is None:
+            raise KeyError(
+                f"No diaSourceId in photopoint body keys={list(body.keys())}"
+            )
+        return int(dsid)
+
+    if cutout_eligible == "last":
+        ordered = list(reversed(pps))
+    elif cutout_eligible == "first":
+        ordered = pps
+    elif cutout_eligible == "brightest":
+        ordered = sorted(
+            pps,
+            key=lambda pp: float(pp["body"].get("psfFlux", float("-inf"))),
+            reverse=True,
+        )
+    else:
+        ordered = list(reversed(pps))
+
+    sep_days = max(float(cutout_fallback_min_separation_hours), 0.0) / 24.0
+
+    candids: list[int] = []
+    accepted_times: list[float] = []
+    seen_ids: set[int] = set()
+
+    for pp in ordered:
+        body = pp.get("body", {})
+
+        try:
+            candid = _diasource_id(pp)
+            t = float(body["midpointMjdTai"])
+        except Exception:
+            continue
+
+        if candid in seen_ids:
+            continue
+
+        if (
+            accepted_times
+            and sep_days > 0
+            and min(abs(t - t0) for t0 in accepted_times) < sep_days
+        ):
+            continue
+
+        seen_ids.add(candid)
+        accepted_times.append(t)
+        candids.append(candid)
+
+    return candids
+
+
+def build_cutouts_from_photopoints(
+    photopoints: Sequence[DataPoint],
+    cutout_eligible: Literal["first", "last", "brightest"],
+    cutout_fallback_min_separation_hours: float,
+    max_tries: int = 1,
+) -> tuple[Mapping[str, Mapping[str, bytes]] | None, str | None]:
+    """
+    Build cutouts from a list of photopoints.
+
+    This function tries to find a matching cutout for each photopoint in the list.
+    It will return the first matching cutout it finds.
+    """
+    max_tries = max(max_tries, 1)
+
+    lsst_candids = select_lsst_cutout_candidates(
+        photopoints, cutout_eligible, cutout_fallback_min_separation_hours
+    )
+    for candid in lsst_candids[:max_tries]:
+        cutout = download_lsst_cutout(candid)
+        if cutout is not None:
+            cache_key = f"LSST_{candid}"
+            return {cache_key: cutout}, cache_key
+
+    return None, None

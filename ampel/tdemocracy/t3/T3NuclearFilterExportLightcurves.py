@@ -1,0 +1,38 @@
+from collections.abc import Generator
+from pathlib import Path
+
+from astropy.table import Table
+
+from ampel.abstract.AbsPhotoT3Unit import AbsPhotoT3Unit
+from ampel.struct.T3Store import T3Store
+from ampel.types import T3Send
+from ampel.view.TransientView import TransientView
+
+
+class T3NuclearFilterExportLightcurves(AbsPhotoT3Unit):
+    #: directory to save the data
+    save_dir: str
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self._save_dir = Path(self.save_dir).expanduser()
+        self._save_dir.mkdir(parents=True, exist_ok=True)
+
+    def process(
+        self,
+        gen: Generator[TransientView, T3Send, None],
+        t3s: T3Store,  # noqa: ARG002
+    ):
+        for view in gen:
+            # unpack table
+            if view.extra is None or not (
+                table_dict := view.extra.get("T3NuclearFilterIndividualTables")
+            ):
+                raise ValueError("No table found in extra")
+            # saving to file
+            stock_id = view.id
+            if isinstance(stock_id, bytes):
+                stock_id = stock_id.decode()
+            fn = self._save_dir / f"{stock_id}_nuclear_filter.fits"
+            Table(table_dict).write(fn, overwrite=True, format="fits")
+            self.logger.debug(f"Wrote {fn}")

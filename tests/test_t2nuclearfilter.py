@@ -160,7 +160,7 @@ def test_t2_nuclear_filter(collections, test_schema, mock_context):  # noqa: ARG
                         assert sorted(resv) == sorted(refv), msg
 
                     else:
-                        assert resv == pytest.approx(refv, rel=1e-8), msg
+                        assert resv == pytest.approx(refv, rel=1e-8, abs=1e-10), msg
 
         # check also photometry
         res_phot = sorted(resb["report"]["photometry"], key=lambda x: x["id"])

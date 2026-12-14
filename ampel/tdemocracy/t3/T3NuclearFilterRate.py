@@ -32,11 +32,29 @@ class T3NuclearFilterRate(AbsPhotoT3Unit):
 
     def process(
         self,
-        gen: Generator[T, T3Send, None],  # noqa: ARG002
+        gen: Generator[T, T3Send, None],
         t3s: T3Store,
     ) -> UBson | UnitResult:
+        # gather the last diaSource, i.e. the triggering alert per T1 state
+        rows = []
+        for view in gen:
+            if (t1s := view.t1) is None:
+                raise ValueError("No T1 available")
+            if (t0s := view.t0) is None:
+                raise ValueError("No T0 available")
+            stock = view.id
+            for t1 in t1s:
+                times = [
+                    dp["body"]["midpointMjdTai"]
+                    for dp in t0s
+                    if (dp["id"] in t1["dps"]) and ("LSST_DP" in dp["tag"])
+                ]
+                latest_time = max(times)
+                rows.append((stock, latest_time))
+        latest_times = pd.DataFrame(rows, columns=["stock", "latest_mjd"])
+
         summary_doc = t3s.get_mandatory_view("T3NuclearFilterSummaryTable")
-        summary_table = Table(summary_doc.body).to_pandas()
+        summary_table = Table(summary_doc.body).to_pandas().set_index("stock_id")
 
         # assess alerts per time and area
         obs = get_obs_log(self._observation_time_min, self._observation_time_max)
@@ -44,17 +62,18 @@ class T3NuclearFilterRate(AbsPhotoT3Unit):
         science_obs = obs[obs.science]
 
         # associate observation to alert
-        for i, r in summary_table.iterrows():
+        for i, r in latest_times.iterrows():
             obs_time_mask = (r["latest_mjd"] >= science_obs["obs_start_mjd"]) & (
                 r["latest_mjd"] <= science_obs["obs_end_mjd"]
             )
             assert sum(obs_time_mask) == 1, f"{sum(obs_time_mask)} observations found!"
             obs_id = obs_time_mask.index[obs_time_mask][0]
-            summary_table.loc[i, "ddf"] = science_obs.loc[obs_id, "ddf"]
-            summary_table.loc[i, "night"] = science_obs.loc[obs_id, "dayObs"]
+            latest_times.loc[i, "ddf"] = science_obs.loc[obs_id, "ddf"]
+            latest_times.loc[i, "night"] = science_obs.loc[obs_id, "dayObs"]
 
         # area per night
-        passed_offsets = summary_table[summary_table["passed"].astype(bool)]
+        passed_stocks = summary_table.index[summary_table.passed.astype(bool)]
+        passed_latest_times = latest_times[latest_times["stock"].isin(passed_stocks)]
         per_night_info = {}
         for n in science_obs.dayObs.unique():
             nn = [
@@ -64,14 +83,14 @@ class T3NuclearFilterRate(AbsPhotoT3Unit):
                 np.array(
                     [
                         (
-                            ((passed_offsets["night"] == n) & m).sum(),
+                            ((passed_latest_times["night"] == n) & m).sum(),
                             len(
-                                passed_offsets.loc[
-                                    (passed_offsets["night"] == n) & m, "diaObjectId"
+                                passed_latest_times.loc[
+                                    (passed_latest_times["night"] == n) & m, "stock"
                                 ].unique()
                             ),
                         )
-                        for m in [passed_offsets.ddf, ~passed_offsets.ddf]
+                        for m in [passed_latest_times.ddf, ~passed_latest_times.ddf]
                     ]
                 ).flatten()
             )

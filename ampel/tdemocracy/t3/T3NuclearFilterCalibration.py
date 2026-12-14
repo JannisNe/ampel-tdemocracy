@@ -59,7 +59,7 @@ class T3NuclearFilterCalibration(AbsPhotoT3Unit):
             ):
                 g = stacked_table[(stacked_table["band"] == b) & m]
                 if len(g) > 0:
-                    err_2d_sq = (g["raErr"] ** 2 + g["decErr"] ** 2) * 3600**2
+                    err_2d_sq = g["raErr"] ** 2 + g["decErr"] ** 2
                     chi2_values = g["host_sep"] ** 2 / err_2d_sq
                     bins = np.linspace(0, min([5, max(chi2_values)]))
                     if max(chi2_values) > 5:
